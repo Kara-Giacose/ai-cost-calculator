@@ -22,12 +22,19 @@ A store gets 10,000 customer messages a month. These are example numbers, not a 
 
 Each message takes a person 4 minutes at $25 an hour, and setup costs $6,000 once.
 
-| Messages AI fully handles | Saved per month | Left after costs | Pays for itself in |
-|---|---|---|---|
-| 40% | $6,667 | $5,462 | 1.1 months |
-| 10% | $1,667 | $462 | 13.0 months |
+| Case | Messages AI fully handles | Saved per month | Left after costs | Pays for itself in | After 12 months |
+|---|---|---|---|---|---|
+| Worst | 10% | $1,667 | $462 | 13.0 months | -$460 |
+| Expected | 40% | $6,667 | $5,462 | 1.1 months | $59,540 |
+| Best | 60% | $10,000 | $8,795 | under 1 month | $99,540 |
 
 **The takeaway:** in this example, tokens are only 9% of the monthly cost. How often the AI finishes the job matters far more.
+
+## Worst, expected, and best case
+
+The share of tasks AI can finish on its own is usually the biggest guess, so the calculator asks for three and shows the results side by side. Only that share changes between cases. Costs such as setup and human checking stay the same, so raise them yourself to test a tougher worst case.
+
+A chart shows the running total for each case over 24 months. Every line starts below zero by the setup cost, and the AI has paid for itself once the line crosses the break-even mark.
 
 ## How the math works
 

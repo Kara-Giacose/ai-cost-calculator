@@ -31,8 +31,22 @@ input[type=range]{padding:0;accent-color:var(--good);height:28px;border:0;backgr
 .net{font-size:1.15rem;font-weight:700}
 .good{color:var(--good)}.bad{color:var(--bad)}
 #verdict{font:600 1.05rem/1.45 "Avenir Next","Segoe UI",system-ui,sans-serif;margin:16px 0 0}
-.compare{margin-top:36px}
-.compare h2,.notes h2{font-size:1.3rem;margin:0 0 4px}
+.cases,.compare{margin-top:36px}
+.cases table{background:#fff;border:1px solid var(--line);margin-top:12px}
+.cases thead th{position:static}
+.cases tbody th{font-weight:400;white-space:normal}
+.cases td{font-weight:600}
+.chart{margin:12px 0 0;padding:18px 18px 10px;background:#fff;border:1px solid var(--line)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 4px;font-size:.88rem}
+.key{display:inline-block;width:18px;height:0;border-top:3px solid;border-radius:2px;vertical-align:middle;margin-right:7px}
+#plot{position:relative}
+#svg{display:block;width:100%;height:320px;touch-action:pan-y;font-size:12px;font-variant-numeric:tabular-nums}
+#svg:focus-visible{outline:3px solid var(--focus)}
+#svg text{fill:var(--soft)}#svg .strong{fill:var(--ink);font-weight:700}
+#tip{position:absolute;top:8px;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 3px 12px rgb(20 35 46/.16);padding:8px 11px;font-size:.84rem;white-space:nowrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#caseVerdict{font-weight:600;font-size:1.05rem;margin:12px 0 0}
+.cases h2,.compare h2,.notes h2{font-size:1.3rem;margin:0 0 4px}
 .scroll{max-height:340px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:6px;margin-top:12px}
 table{border-collapse:collapse;width:100%;font-size:.93rem;font-variant-numeric:tabular-nums}
 th,td{padding:8px 14px;text-align:right;border-bottom:1px solid #dde5eb;white-space:nowrap}
@@ -42,7 +56,7 @@ td button{font:inherit;color:var(--focus);background:none;border:0;padding:0;tex
 tr.on{background:#e4f2ec}
 .notes{margin-top:36px;max-width:68ch}
 @media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}.receipt{position:static}}
-@media(max-width:460px){.grid{grid-template-columns:1fr}th,td{padding:8px 9px}th:nth-child(2),td:nth-child(2){display:none}td:first-child{white-space:normal}}
+@media(max-width:460px){.grid{grid-template-columns:1fr}th,td{padding:8px 9px}.compare :is(th,td):nth-child(2){display:none}.compare td:first-child{white-space:normal}.cases table{font-size:.8rem}.chart{padding:14px 10px 8px}.cases :is(th,td){padding:8px 6px}.cases :is(td,tbody th){white-space:normal}}
 </style>
 </head>
 <body>
@@ -64,7 +78,10 @@ tr.on{background:#e4f2ec}
     <label>Output tokens per task <span class="hint">What the AI writes back</span><input id="tout" type="number" min="0" step="any" value="400"></label>
   </div></fieldset>
   <fieldset><legend>The savings</legend><div class="grid">
-    <label class="wide">Tasks AI fully handles: <output id="rateOut">40%</output><input id="rate" type="range" min="0" max="100" value="40"></label>
+    <p class="wide" style="margin:0"><b>What share of tasks will AI fully handle?</b> <span class="hint">This is usually the biggest guess, so set three.</span></p>
+    <label class="wide">Worst case: <output id="worstOut">10%</output><input id="worst" type="range" min="0" max="100" value="10"></label>
+    <label class="wide">Expected: <output id="rateOut">40%</output><input id="rate" type="range" min="0" max="100" value="40"></label>
+    <label class="wide">Best case: <output id="bestOut">60%</output><input id="best" type="range" min="0" max="100" value="60"></label>
     <label>Minutes a person spends per task<input id="mins" type="number" min="0" step="any" value="4"></label>
     <label>That person's hourly cost ($)<input id="wage" type="number" min="0" step="any" value="25"></label>
   </div></fieldset>
@@ -77,7 +94,7 @@ tr.on{background:#e4f2ec}
 </form>
 
 <section class="receipt" aria-label="Results">
-  <h2>Monthly receipt</h2>
+  <h2>Monthly receipt: expected case</h2>
   <div class="row"><span>Input tokens</span><span id="cIn"></span></div>
   <div class="row"><span>Output tokens</span><span id="cOut"></span></div>
   <div class="row"><span>Hosting</span><span id="cHost"></span></div>
@@ -96,6 +113,18 @@ tr.on{background:#e4f2ec}
   <p style="margin:12px 0 0;font-size:12px;color:var(--soft)">*Share of tasks AI must fully handle to cover its monthly cost.</p>
 </section>
 </div>
+
+<section class="cases">
+  <h2>Worst, expected, and best case</h2>
+  <span class="hint">Only the share of tasks AI handles changes. Every other number stays the same.</span>
+  <figure class="chart">
+    <figcaption><b>Running total over 24 months</b><span class="hint">Each line starts below zero by the setup cost. Once it crosses the dashed line, the AI has paid for itself.</span></figcaption>
+    <div class="legend" id="legend"></div>
+    <div id="plot"><svg id="svg" tabindex="0" role="img" aria-label="Line chart of the running total for each case over 24 months. Use the left and right arrow keys to read each month. The table below has the main numbers."></svg><div id="tip" hidden></div></div>
+  </figure>
+  <table><thead><tr><th><span class="sr">Result</span></th><th>Worst</th><th>Expected</th><th>Best</th></tr></thead><tbody id="cases"></tbody></table>
+  <p id="caseVerdict" aria-live="polite"></p>
+</section>
 
 <section class="compare">
   <h2>Same task, other models</h2>
@@ -148,6 +177,112 @@ function compute(v) {
     payback: net > 0 ? v.setup / net : Infinity, breakeven: full > 0 ? total / full * 100 : Infinity};
 }
 
+const paybackText = p => p === 0 ? "right away" : p === Infinity ? "never" : p < 1 ? "under 1 month" : p.toFixed(1) + " months";
+
+function drawCases(v) {
+  const rates = [num("worst"), v.rate, num("best")], res = rates.map(rate => compute({...v, rate}));
+  $("worstOut").textContent = rates[0] + "%"; $("bestOut").textContent = rates[2] + "%";
+  const body = $("cases"); body.textContent = "";
+  const line = (name, cells, color) => {
+    const tr = body.insertRow(), th = document.createElement("th"); th.scope = "row"; th.textContent = name; tr.append(th);
+    cells.forEach((c, i) => { const td = tr.insertCell(); td.textContent = c; if (color) td.className = color[i] > 0 ? "good" : color[i] < 0 ? "bad" : ""; });
+  };
+  line("Tasks AI handles", rates.map(x => x + "%"));
+  line("Saved per month", res.map(r => usd(r.saved)));
+  line("Left over per month", res.map(r => usd(r.net)), res.map(r => r.net));
+  line("Pays for itself", res.map(r => paybackText(r.payback)));
+  line("After 12 months", res.map(r => usd(r.year)), res.map(r => r.year));
+  const two = res.map(r => r.net * MONTHS - v.setup);
+  line("After 24 months", two.map(usd), two);
+  chart = {setup: v.setup, nets: res.map(r => r.net)}; drawChart();
+  const [w, e, b] = res;
+  $("caseVerdict").textContent =
+    b.net <= 0 ? "This loses money every month, even in the best case." :
+    e.net <= 0 ? "This only makes money if things go better than you expect." :
+    w.net <= 0 ? "This works if things go as expected, but loses money every month in the worst case." :
+    w.year < 0 ? "This makes money every month in all three cases, but the worst case hasn't earned back its setup cost after a year." :
+    "This earns back its setup cost within a year, even in the worst case.";
+}
+
+// Running total: starts at minus the setup cost, then adds what's left over each month.
+const MONTHS = 24, CASES = [["Worst", "#f47230"], ["Expected", "#257de0"], ["Best", "#00b894"]];
+let chart = null, month = null, geo = null;
+const at = (i, m) => chart.nets[i] * m - chart.setup;
+const short = n => (n < 0 ? "-" : "") + "$" + Math.abs(n).toLocaleString("en-US", {notation: "compact", maximumFractionDigits: 1});
+function el(tag, attrs, text) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function drawChart() {
+  const svg = $("svg"), W = svg.clientWidth, H = 320; if (!chart || !W) return;
+  const L = 58, R = 82, T = 14, B = 40;
+  const ends = [0, 1, 2].flatMap(i => [at(i, 0), at(i, MONTHS)]);
+  let lo = Math.min(0, ...ends), hi = Math.max(0, ...ends); if (hi === lo) hi = lo + 1;
+  const raw = (hi - lo) / 5, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].find(s => s * mag >= raw) * mag;
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const x = m => L + m / MONTHS * (W - L - R), y = n => T + (hi - n) / (hi - lo) * (H - T - B);
+  geo = {x, L, R, W};
+  svg.textContent = ""; svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  for (let k = Math.round(lo / step); k <= Math.round(hi / step); k++) {
+    const n = k * step;
+    if (k) svg.append(el("line", {x1: L, x2: W - R, y1: y(n), y2: y(n), stroke: "#dde5eb"}));
+    svg.append(el("text", {x: L - 8, y: y(n) + 4, "text-anchor": "end"}, short(n)));
+  }
+  for (let m = 0; m <= MONTHS; m += 6) svg.append(el("text", {x: x(m), y: H - B + 18, "text-anchor": "middle"}, m));
+  svg.append(el("text", {x: x(MONTHS / 2), y: H - 4, "text-anchor": "middle"}, "Months after launch"));
+  svg.append(el("line", {x1: L, x2: W - R, y1: y(0), y2: y(0), stroke: "#506271", "stroke-width": 1.5, "stroke-dasharray": "6 4"}));
+  CASES.forEach(([, color], i) => svg.append(el("line", {x1: x(0), y1: y(at(i, 0)), x2: x(MONTHS), y2: y(at(i, MONTHS)), stroke: color, "stroke-width": 2, "stroke-linecap": "round"})));
+  svg.append(el("text", {x: x(MONTHS / 2), y: y(0) + (y(0) > H - B - 20 ? -7 : 16), "text-anchor": "middle", stroke: "#fff", "stroke-width": 4, "paint-order": "stroke"}, "Break even: $0"));
+  // End labels, pushed apart when lines finish close together.
+  const labels = CASES.map(([name, color], i) => ({name, color, v: at(i, MONTHS), i})).sort((a, b) => b.v - a.v || b.i - a.i);
+  labels.forEach((l, k) => { l.y = Math.max(y(l.v), k ? labels[k - 1].y + 30 : T + 6); });
+  for (let k = 2, max = H - B - 8; k >= 0; k--, max -= 30) labels[k].y = Math.min(labels[k].y, max);
+  for (const l of labels) {
+    svg.append(el("circle", {cx: x(MONTHS), cy: y(l.v), r: 4, fill: l.color, stroke: "#fff", "stroke-width": 2}));
+    svg.append(el("text", {x: W - R + 10, y: l.y, class: "strong"}, short(l.v)), el("text", {x: W - R + 10, y: l.y + 13}, l.name));
+  }
+  if (month !== null) {
+    svg.append(el("line", {x1: x(month), x2: x(month), y1: T, y2: H - B, stroke: "#506271"}));
+    CASES.forEach(([, color], i) => svg.append(el("circle", {cx: x(month), cy: y(at(i, month)), r: 4.5, fill: color, stroke: "#fff", "stroke-width": 2})));
+  }
+  drawTip();
+}
+function drawTip() {
+  const tip = $("tip"); tip.hidden = month === null; if (tip.hidden) return;
+  tip.textContent = ""; const head = document.createElement("div"); head.textContent = month ? "Month " + month : "At launch"; tip.append(head);
+  for (const i of [2, 1, 0]) {
+    const row = document.createElement("div"), key = document.createElement("span"), b = document.createElement("b");
+    key.className = "key"; key.style.borderColor = CASES[i][1]; b.textContent = usd(at(i, month)); row.append(key, b, " " + CASES[i][0]); tip.append(row);
+  }
+  const px = geo.x(month), w = tip.offsetWidth;
+  tip.style.left = Math.max(0, px + 14 + w > geo.W ? px - w - 14 : px + 14) + "px";
+}
+const setMonth = m => { month = m; drawChart(); };
+for (const type of ["pointermove", "pointerdown"]) $("svg").addEventListener(type, e => {
+  if (!geo) return;
+  const m = (e.clientX - $("svg").getBoundingClientRect().left - geo.L) / (geo.W - geo.L - geo.R) * MONTHS;
+  setMonth(Math.max(0, Math.min(MONTHS, Math.round(m))));
+});
+$("svg").addEventListener("pointerleave", e => { if (e.pointerType === "mouse") setMonth(null); });
+$("svg").addEventListener("blur", () => setMonth(null));
+$("svg").addEventListener("keydown", e => {
+  const d = {ArrowRight: 1, ArrowLeft: -1}[e.key]; if (!d) return;
+  e.preventDefault(); setMonth(month === null ? 0 : Math.max(0, Math.min(MONTHS, month + d)));
+});
+for (const [name, color] of CASES) {
+  const s = document.createElement("span"), key = document.createElement("span");
+  key.className = "key"; key.style.borderColor = color; s.append(key, name); $("legend").append(s);
+}
+new ResizeObserver(() => drawChart()).observe($("plot"));
+
+// Keep worst <= expected <= best by moving the other sliders along.
+function orderRates(moved) {
+  const order = ["worst", "rate", "best"], at = order.indexOf(moved), x = +$(moved).value;
+  order.forEach((id, i) => { if ((i < at && +$(id).value > x) || (i > at && +$(id).value < x)) $(id).value = x; });
+}
+
 function update() {
   const v = {}; for (const k of ["pin","pout","tasks","tin","tout","rate","mins","wage","rhrs","rwage","host","setup"]) v[k] = num(k);
   const r = compute(v);
@@ -157,14 +292,14 @@ function update() {
   $("cTot").textContent = usd(r.total); $("sav").textContent = usd(r.saved);
   $("net").textContent = usd(r.net); $("net").className = r.net > 0 ? "good" : r.net < 0 ? "bad" : "";
   $("cSet").textContent = usd(v.setup); $("yr").textContent = usd(r.year);
-  const months = r.payback === 0 ? "right away" : r.payback === Infinity ? "never" : r.payback < 1 ? "under 1 month" : r.payback.toFixed(1) + " months";
-  $("pay").textContent = months;
+  $("pay").textContent = paybackText(r.payback);
   $("be").textContent = r.breakeven > 100 ? "not possible" : r.breakeven.toFixed(1) + "%";
   const share = r.total > 0 ? Math.round((r.input + r.output) / r.total * 100) : 0;
   $("verdict").textContent = r.net <= 0
     ? (r.breakeven > 100 ? "This loses money even if AI handles every task. Cut the other costs or choose a bigger task."
                          : `This doesn't make money yet. AI needs to fully handle more than ${r.breakeven.toFixed(1)}% of tasks.`)
     : `This makes money. Tokens are ${share}% of the monthly cost.`;
+  drawCases(v);
   drawRows(v);
 }
 
@@ -200,6 +335,7 @@ function choose() {
 
 $("model").addEventListener("change", choose);
 for (const id of ["pin","pout"]) $(id).addEventListener("input", () => { $("model").value = ""; });
+for (const id of ["worst","rate","best"]) $(id).addEventListener("input", () => orderRates(id));
 $("form").addEventListener("input", e => { if (e.target.id !== "model") update(); });
 $("form").addEventListener("submit", e => e.preventDefault());
 
