@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Cost Calculator</title>
+<meta name="description" content="Find out what an AI tool costs each month and when it pays for itself.">
+<style>
+:root{color-scheme:light;--bg:#e3eaf0;--ink:#14232e;--soft:#506271;--line:#b9c7d2;--field:#fff;--good:#0a6847;--bad:#b0261c;--focus:#1558b0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:40px 20px 64px}
+h1{font-size:clamp(2rem,5vw,3rem);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}
+.lead{margin:0 0 32px;color:var(--soft);max-width:56ch;font-size:1.1rem}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:40px;align-items:start}
+fieldset{border:0;border-top:2px solid var(--ink);padding:0;margin:0 0 28px;min-width:0}
+legend{font-weight:700;font-size:1.1rem;padding:0 10px 0 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding-top:10px}
+.wide{grid-column:1/-1}
+label{display:block;font-weight:600;font-size:.95rem}
+.hint{display:block;color:var(--soft);font-size:.85rem;font-weight:400}
+input,select{width:100%;font:inherit;padding:9px 11px;margin-top:4px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)}
+input[type=range]{padding:0;accent-color:var(--good);height:28px;border:0;background:none}
+:is(input,select,button,.scroll):focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+#status{font-size:.85rem;color:var(--soft);margin:0}
+.receipt{position:sticky;top:20px;background:#fff;padding:26px 24px 38px;font:14px/1.55 ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),95% 100%,90% calc(100% - 10px),85% 100%,80% calc(100% - 10px),75% 100%,70% calc(100% - 10px),65% 100%,60% calc(100% - 10px),55% 100%,50% calc(100% - 10px),45% 100%,40% calc(100% - 10px),35% 100%,30% calc(100% - 10px),25% 100%,20% calc(100% - 10px),15% 100%,10% calc(100% - 10px),5% 100%,0 calc(100% - 10px))}
+.receipt h2{font:700 1.1rem/1.3 inherit;font-size:1.05rem;margin:0 0 12px;text-align:center}
+.row{display:flex;justify-content:space-between;gap:14px}
+.row b,.row span:last-child{white-space:nowrap}
+.rule{border-top:1px dashed var(--soft);margin:10px 0}
+.net{font-size:1.15rem;font-weight:700}
+.good{color:var(--good)}.bad{color:var(--bad)}
+#verdict{font:600 1.05rem/1.45 "Avenir Next","Segoe UI",system-ui,sans-serif;margin:16px 0 0}
+.compare{margin-top:36px}
+.compare h2,.notes h2{font-size:1.3rem;margin:0 0 4px}
+.scroll{max-height:340px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:6px;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:.93rem;font-variant-numeric:tabular-nums}
+th,td{padding:8px 14px;text-align:right;border-bottom:1px solid #dde5eb;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{position:sticky;top:0;background:#fff;box-shadow:0 1px 0 var(--ink)}
+td button{font:inherit;color:var(--focus);background:none;border:0;padding:0;text-decoration:underline;cursor:pointer;text-align:left}
+tr.on{background:#e4f2ec}
+.notes{margin-top:36px;max-width:68ch}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}.receipt{position:static}}
+@media(max-width:460px){.grid{grid-template-columns:1fr}th,td{padding:8px 9px}th:nth-child(2),td:nth-child(2){display:none}td:first-child{white-space:normal}}
+</style>
+</head>
+<body>
+<main>
+<h1>Will this AI pay for itself?</h1>
+<p class="lead">Enter a task you'd hand to AI. The receipt shows what it costs each month, what it saves, and when you break even.</p>
+
+<div class="cols">
+<form id="form">
+  <fieldset><legend>The AI model</legend><div class="grid">
+    <label class="wide">Model<select id="model"></select></label>
+    <label>Input price <span class="hint">$ per million tokens you send</span><input id="pin" type="number" min="0" step="any" value="3"></label>
+    <label>Output price <span class="hint">$ per million tokens it writes</span><input id="pout" type="number" min="0" step="any" value="15"></label>
+    <p id="status" class="wide" role="status">Loading current prices…</p>
+  </div></fieldset>
+  <fieldset><legend>The task</legend><div class="grid">
+    <label class="wide">Tasks per month <span class="hint">Messages answered, documents reviewed, and so on</span><input id="tasks" type="number" min="0" step="any" value="10000"></label>
+    <label>Input tokens per task <span class="hint">1,000 tokens is about 750 words</span><input id="tin" type="number" min="0" step="any" value="1500"></label>
+    <label>Output tokens per task <span class="hint">What the AI writes back</span><input id="tout" type="number" min="0" step="any" value="400"></label>
+  </div></fieldset>
+  <fieldset><legend>The savings</legend><div class="grid">
+    <label class="wide">Tasks AI fully handles: <output id="rateOut">40%</output><input id="rate" type="range" min="0" max="100" value="40"></label>
+    <label>Minutes a person spends per task<input id="mins" type="number" min="0" step="any" value="4"></label>
+    <label>That person's hourly cost ($)<input id="wage" type="number" min="0" step="any" value="25"></label>
+  </div></fieldset>
+  <fieldset><legend>The other costs</legend><div class="grid">
+    <label>Hours checking AI's work per month<input id="rhrs" type="number" min="0" step="any" value="20"></label>
+    <label>Checker's hourly cost ($)<input id="rwage" type="number" min="0" step="any" value="50"></label>
+    <label>Hosting and software per month ($)<input id="host" type="number" min="0" step="any" value="100"></label>
+    <label>One-time setup ($)<input id="setup" type="number" min="0" step="any" value="6000"></label>
+  </div></fieldset>
+</form>
+
+<section class="receipt" aria-label="Results">
+  <h2>Monthly receipt</h2>
+  <div class="row"><span>Input tokens</span><span id="cIn"></span></div>
+  <div class="row"><span>Output tokens</span><span id="cOut"></span></div>
+  <div class="row"><span>Hosting</span><span id="cHost"></span></div>
+  <div class="row"><span>Human checking</span><span id="cRev"></span></div>
+  <div class="rule"></div>
+  <div class="row"><b>Total cost</b><b id="cTot"></b></div>
+  <div class="row"><span>Staff time saved</span><span id="sav"></span></div>
+  <div class="rule"></div>
+  <div class="row net"><span>Left over</span><span id="net"></span></div>
+  <div class="rule"></div>
+  <div class="row"><span>Setup, one time</span><span id="cSet"></span></div>
+  <div class="row"><span>Pays for itself</span><span id="pay"></span></div>
+  <div class="row"><span>After 12 months</span><span id="yr"></span></div>
+  <div class="row"><span>Break-even rate*</span><span id="be"></span></div>
+  <p id="verdict" aria-live="polite"></p>
+  <p style="margin:12px 0 0;font-size:12px;color:var(--soft)">*Share of tasks AI must fully handle to cover its monthly cost.</p>
+</section>
+</div>
+
+<section class="compare">
+  <h2>Same task, other models</h2>
+  <span class="hint">Token cost only, cheapest first. Choose one to use its price. A cheaper model may handle fewer tasks well.</span>
+  <div class="scroll" tabindex="0" role="region" aria-label="Model comparison"><table><thead><tr><th>Model</th><th>Input / output</th><th>Per month</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+
+<section class="notes">
+  <h2>What this leaves out</h2>
+  <p>Results are estimates, not financial advice. Prices come from <a href="https://github.com/BerriAI/litellm">LiteLLM's community-kept price list</a>, so confirm them on the AI company's own pricing page. Discounts, long-prompt surcharges, and built-in tool fees aren't included. Chats that go back and forth cost more, because earlier messages are sent again. Time saved becomes money only if it's put to good use.</p>
+</section>
+</main>
+<script>
+const URL_PRICES = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json";
+// Used only if live prices can't load. [company, model, input $/M, output $/M]
+const SAVED_ON = "December 25, 2026";
+const SAVED = [["Anthropic","claude-sonnet-5-6",2,10],["Anthropic","claude-sonnet-5-5",2,10],["Anthropic","claude-sonnet-5",2,10],["Anthropic","claude-sonnet-4-6",3,15],["Anthropic","claude-opus-5-6",4,20],["Anthropic","claude-opus-5-5",4,20],["Anthropic","claude-opus-5",5,25],["Anthropic","claude-opus-4-8",5,25],["Anthropic","claude-opus-4-7",5,25],["Anthropic","claude-opus-4-6",5,25],["Anthropic","claude-opus-4-5",5,25],["Anthropic","claude-haiku-5-5",0.1,0.5],["Anthropic","claude-haiku-4-5",1,5],["Anthropic","claude-fable-5-2",8,40],["Anthropic","claude-fable-5-1",10,50],["Anthropic","claude-fable-5",10,50],["DeepSeek","deepseek-v4-pro",1.32,3.96],["DeepSeek","deepseek-v3.2",0.28,0.4],["DeepSeek","deepseek-v3",0.27,1.1],["DeepSeek","deepseek-r1",0.55,2.19],["DeepSeek","deepseek-flash",0.3,1.2],["Google","genie-4",1.5,9],["Google","gemini-omni-1.2-flash",1.5,9],["Google","gemini-helium",1.5,7.5],["Google","gemini-4-neon",3,15],["Google","gemini-4-hydrogen",1.5,7.5],["Google","gemini-4-carbon",4,20],["Google","gemini-3.8-flash",0.75,3.75],["Google","gemini-3.7-flash",0.75,3.75],["Google","gemini-3.6-flash",0.75,3.75],["Google","gemini-3.5-flash-lite",0.3,2.5],["Google","gemini-3.5-flash",1.5,9],["Google","gemini-3.1-flash-lite",0.25,1.5],["Google","gemini-2.5-flash-lite",0.1,0.4],["Mistral","mistral-tiny",0.25,0.25],["Mistral","mistral-small",0.1,0.3],["Mistral","mistral-medium-3.5",1.5,7.5],["Mistral","mistral-medium-3-5",1.5,7.5],["Mistral","mistral-medium-3",1.5,7.5],["Mistral","mistral-medium",1.5,7.5],["Mistral","mistral-large-4-0",0.7,2.1],["Mistral","mistral-large-4",0.7,2.1],["Mistral","mistral-large-3",0.5,1.5],["Mistral","mistral-5-nano",0.105,0.3],["Mistral","mistral-5-flash",0.21,0.6],["Mistral","mistral-5-0-nano",0.105,0.3],["Mistral","mistral-5-0-flash",0.21,0.6],["OpenAI","gpt-6.3-astra",8,40],["OpenAI","gpt-6.2-sol",2,10],["OpenAI","gpt-6.2-astra",8,40],["OpenAI","gpt-6.1-terra",1,5],["OpenAI","gpt-6.1-sol",2,10],["OpenAI","gpt-6-sol",2,10],["OpenAI","gpt-6-luna",0.1,0.5],["OpenAI","gpt-6-astra",10,50],["OpenAI","gpt-5.6-terra",2,12],["OpenAI","gpt-5.6-sol",5,30],["OpenAI","gpt-5.6-luna",0.2,1.2],["OpenAI","gpt-5.6",5,30],["OpenAI","gpt-5.5-pro",30,180],["OpenAI","gpt-5.5",5,30],["OpenAI","gpt-5.4-pro",30,180],["OpenAI","gpt-5.4-nano",0.2,1.25],["OpenAI","gpt-5.4-mini",0.75,4.5],["OpenAI","gpt-5.4",2.5,15],["OpenAI","gpt-5.2-pro",21,168],["OpenAI","gpt-5.2",1.75,14],["OpenAI","gpt-5.1",1.25,10],["xAI","grok-4.20-reasoning",1.25,2.5],["xAI","grok-4.20-non-reasoning",1.25,2.5],["xAI","grok-4.20",1.25,2.5],["xAI","grok-4.7",2,6],["xAI","grok-4.6",2,6],["xAI","grok-4.5",2,6],["xAI","grok-4.3",1.25,2.5]];
+const COMPANIES = {anthropic:"Anthropic", openai:"OpenAI", gemini:"Google", mistral:"Mistral", deepseek:"DeepSeek", xai:"xAI"};
+// Hide dated copies, previews, aliases, and special-purpose or limited-access models.
+const SKIP = /\d{4}-\d{2}-\d{2}|\d{8}|-\d{4}(-|$)|latest|preview|beta|exp|tts|live|audio|image|search|realtime|robotics|research|cyber|rosalind|-law|daybreak|mythos|gemma|^ft:|^gpt-3|^gpt-4|^o\d|cli|code|transcribe|chat$|healthcare|gv2|multi-agent|^zai/;
+const $ = id => document.getElementById(id);
+let models = [];
+
+function pickModels(data, today) {
+  const seen = new Map();
+  for (const [key, m] of Object.entries(data)) {
+    const id = key.replace(/^.*\//, "");
+    if (!m || !COMPANIES[m.litellm_provider] || !["chat","responses"].includes(m.mode)) continue;
+    if (!(m.input_cost_per_token > 0) || !(m.output_cost_per_token > 0)) continue;
+    if (SKIP.test(id) || (m.deprecation_date && m.deprecation_date <= today)) continue;
+    const perM = x => +(x * 1e6).toFixed(4);
+    seen.set(id, [COMPANIES[m.litellm_provider], id, perM(m.input_cost_per_token), perM(m.output_cost_per_token)]);
+  }
+  return [...seen.values()].sort((a, b) => a[0].localeCompare(b[0]) || b[1].localeCompare(a[1], "en", {numeric: true}));
+}
+
+const num = id => { const n = parseFloat($(id).value); return Number.isFinite(n) && n > 0 ? n : 0; };
+function usd(n) {
+  const small = Math.abs(n) < 100 && Math.abs(n) > 0;
+  const s = Math.abs(n).toLocaleString("en-US", {style:"currency", currency:"USD", minimumFractionDigits: small ? 2 : 0, maximumFractionDigits: small ? 2 : 0});
+  return (n < 0 && !/^\$0(\.00)?$/.test(s) ? "-" : "") + s;
+}
+
+function compute(v) {
+  const input = v.tasks * v.tin / 1e6 * v.pin, output = v.tasks * v.tout / 1e6 * v.pout;
+  const review = v.rhrs * v.rwage, total = input + output + v.host + review;
+  const full = v.tasks * v.mins / 60 * v.wage, saved = full * Math.min(v.rate, 100) / 100;
+  const net = saved - total;
+  return {input, output, review, total, saved, net, year: net * 12 - v.setup,
+    payback: net > 0 ? v.setup / net : Infinity, breakeven: full > 0 ? total / full * 100 : Infinity};
+}
+
+function update() {
+  const v = {}; for (const k of ["pin","pout","tasks","tin","tout","rate","mins","wage","rhrs","rwage","host","setup"]) v[k] = num(k);
+  const r = compute(v);
+  $("rateOut").textContent = v.rate + "%";
+  $("cIn").textContent = usd(r.input); $("cOut").textContent = usd(r.output);
+  $("cHost").textContent = usd(v.host); $("cRev").textContent = usd(r.review);
+  $("cTot").textContent = usd(r.total); $("sav").textContent = usd(r.saved);
+  $("net").textContent = usd(r.net); $("net").className = r.net > 0 ? "good" : r.net < 0 ? "bad" : "";
+  $("cSet").textContent = usd(v.setup); $("yr").textContent = usd(r.year);
+  const months = r.payback === 0 ? "right away" : r.payback === Infinity ? "never" : r.payback < 1 ? "under 1 month" : r.payback.toFixed(1) + " months";
+  $("pay").textContent = months;
+  $("be").textContent = r.breakeven > 100 ? "not possible" : r.breakeven.toFixed(1) + "%";
+  const share = r.total > 0 ? Math.round((r.input + r.output) / r.total * 100) : 0;
+  $("verdict").textContent = r.net <= 0
+    ? (r.breakeven > 100 ? "This loses money even if AI handles every task. Cut the other costs or choose a bigger task."
+                         : `This doesn't make money yet. AI needs to fully handle more than ${r.breakeven.toFixed(1)}% of tasks.`)
+    : `This makes money. Tokens are ${share}% of the monthly cost.`;
+  drawRows(v);
+}
+
+function drawRows(v) {
+  const cost = m => v.tasks * (v.tin * m[2] + v.tout * m[3]) / 1e6;
+  const body = $("rows"); body.textContent = "";
+  for (const m of [...models].sort((a, b) => cost(a) - cost(b))) {
+    const tr = body.insertRow(); if ($("model").value === m[1]) tr.className = "on";
+    const b = document.createElement("button"); b.type = "button"; b.textContent = m[1];
+    b.onclick = () => { $("model").value = m[1]; choose(); };
+    tr.insertCell().append(b, " · " + m[0]);
+    tr.insertCell().textContent = `$${m[2]} / $${m[3]}`;
+    tr.insertCell().textContent = usd(cost(m));
+  }
+}
+
+function fill(list) {
+  const keep = $("model").value; models = list;
+  const sel = $("model"); sel.textContent = "";
+  sel.add(new Option("Example or custom price", ""));
+  for (const c of new Set(list.map(m => m[0]))) {
+    const g = document.createElement("optgroup"); g.label = c;
+    for (const m of list) if (m[0] === c) g.append(new Option(m[1], m[1]));
+    sel.append(g);
+  }
+  if (list.some(m => m[1] === keep)) { sel.value = keep; choose(); } else { sel.value = ""; update(); }
+}
+function choose() {
+  const m = models.find(x => x[1] === $("model").value);
+  if (m) { $("pin").value = m[2]; $("pout").value = m[3]; }
+  update();
+}
+
+$("model").addEventListener("change", choose);
+for (const id of ["pin","pout"]) $(id).addEventListener("input", () => { $("model").value = ""; });
+$("form").addEventListener("input", e => { if (e.target.id !== "model") update(); });
+$("form").addEventListener("submit", e => e.preventDefault());
+
+fill(SAVED);
+(async () => {
+  try {
+    const res = await fetch(URL_PRICES);
+    if (!res.ok) throw new Error(res.status);
+    const list = pickModels(await res.json(), new Date().toISOString().slice(0, 10));
+    if (list.length < 5) throw new Error("price list format changed");
+    fill(list);
+    $("status").textContent = `Live prices loaded ${new Date().toLocaleString("en-US", {dateStyle:"medium", timeStyle:"short"})}. You can also type your own.`;
+  } catch (e) {
+    $("status").textContent = `Live prices couldn't load, so these are saved prices from ${SAVED_ON}. You can also type your own.`;
+  }
+})();
+</script>
+</body>
+</html>
